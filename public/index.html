@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>滑动轴承弹流润滑模拟与故障诊断</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>滑动轴承弹流润滑模拟与故障诊断系统</h1>
+      <p>EHL Simulation &amp; Fault Diagnosis System</p>
+    </header>
+
+    <div class="main-content">
+      <div class="control-panel">
+        <h2>工况参数</h2>
+
+        <div class="control-group">
+          <label for="speed">转速: <span id="speedValue">1000</span> rpm</label>
+          <input type="range" id="speed" min="100" max="5000" value="1000" step="100">
+        </div>
+
+        <div class="control-group">
+          <label for="load">载荷: <span id="loadValue">10000</span> N</label>
+          <input type="range" id="load" min="1000" max="50000" value="10000" step="1000">
+        </div>
+
+        <div class="control-group">
+          <label for="viscosity">粘度: <span id="viscosityValue">0.05</span> Pa·s</label>
+          <input type="range" id="viscosity" min="0.01" max="0.2" value="0.05" step="0.01">
+        </div>
+
+        <div class="control-group">
+          <label for="clearance">间隙: <span id="clearanceValue">0.0001</span> m</label>
+          <input type="range" id="clearance" min="0.00005" max="0.0003" value="0.0001" step="0.00001">
+        </div>
+
+        <h3 style="color: #00d4ff; margin-top: 20px; font-size: 1rem;">表面粗糙度参数</h3>
+
+        <div class="control-group">
+          <label for="roughness_journal">轴颈粗糙度: <span id="roughnessJournalValue">0.5</span> μm</label>
+          <input type="range" id="roughness_journal" min="0.1" max="3" value="0.5" step="0.1">
+        </div>
+
+        <div class="control-group">
+          <label for="roughness_bearing">轴瓦粗糙度: <span id="roughnessBearingValue">0.8</span> μm</label>
+          <input type="range" id="roughness_bearing" min="0.1" max="3" value="0.8" step="0.1">
+        </div>
+
+        <div class="control-group">
+          <label for="roughness_pattern">粗糙度纹理:</label>
+          <select id="roughness_pattern" style="width: 100%; padding: 8px; border-radius: 5px; background: #1a1a2e; color: #fff; border: 1px solid #333;">
+            <option value="isotropic">各向同性</option>
+            <option value="transverse">横向纹理</option>
+            <option value="longitudinal">纵向纹理</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="operatingHours">已运行: <span id="operatingHoursValue">0</span> 小时</label>
+          <input type="range" id="operatingHours" min="0" max="10000" value="0" step="100">
+        </div>
+
+        <div class="button-group">
+          <button id="startBtn" class="btn btn-primary">开始模拟</button>
+          <button id="stopBtn" class="btn btn-secondary" disabled>停止</button>
+          <button id="saveBtn" class="btn btn-success">保存工况</button>
+          <button id="diagnoseBtn" class="btn btn-warning">运行诊断</button>
+        </div>
+
+        <div class="results-panel">
+          <h3>计算结果</h3>
+          <div class="result-item">
+            <span>最小膜厚:</span>
+            <span id="minFilmThickness">--</span> μm
+          </div>
+          <div class="result-item">
+            <span>最大压力:</span>
+            <span id="maxPressure">--</span> MPa
+          </div>
+          <div class="result-item">
+            <span>偏心率:</span>
+            <span id="eccentricity">--</span>
+          </div>
+          <div class="result-item">
+            <span>摩擦系数:</span>
+            <span id="frictionCoeff">--</span>
+          </div>
+          <div class="result-item">
+            <span>温升:</span>
+            <span id="tempRise">--</span> °C
+          </div>
+          <div class="result-item">
+            <span>Sommerfeld数:</span>
+            <span id="sommerfeld">--</span>
+          </div>
+          <div class="result-item" style="border-top: 2px solid #333; margin-top: 10px; padding-top: 10px;">
+            <span>Λ比(膜厚/粗糙度):</span>
+            <span id="lambdaRatio" style="color: #ff9800;">--</span>
+          </div>
+          <div class="result-item">
+            <span>接触压力:</span>
+            <span id="contactPressure" style="color: #ff6b6b;">--</span> MPa
+          </div>
+          <div class="result-item">
+            <span>接触比率:</span>
+            <span id="contactRatio" style="color: #ff6b6b;">--</span> %
+          </div>
+          <div class="result-item" style="border-top: 2px solid #333; margin-top: 10px; padding-top: 10px;">
+            <span>润滑区域:</span>
+            <span id="lubricationRegime" style="color: #4ade80;">--</span>
+          </div>
+          <div class="result-item">
+            <span>迭代收敛:</span>
+            <span id="convergedStatus" style="color: #4ade80;">--</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="visualization-panel">
+        <div class="canvas-row">
+          <div class="canvas-container">
+            <h3>轴承几何与压力分布</h3>
+            <canvas id="bearingCanvas" width="450" height="450"></canvas>
+            <div class="legend">
+              <div class="legend-item">
+                <div class="legend-color" style="background: #ff4444;"></div>
+                <span>高压区</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-color" style="background: #44ff44;"></div>
+                <span>低压区</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-color" style="background: #ff6b6b;"></div>
+                <span>接触区</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="canvas-container">
+            <h3>轴心轨迹</h3>
+            <canvas id="orbitCanvas" width="400" height="400"></canvas>
+          </div>
+        </div>
+
+        <div class="canvas-row">
+          <div class="canvas-container">
+            <h3>压力分布曲线</h3>
+            <canvas id="pressureCurveCanvas" width="450" height="220"></canvas>
+          </div>
+
+          <div class="canvas-container">
+            <h3>膜厚分布曲线</h3>
+            <canvas id="filmThicknessCanvas" width="450" height="220"></canvas>
+          </div>
+        </div>
+
+        <div class="canvas-row">
+          <div class="canvas-container">
+            <h3>振动时域波形</h3>
+            <canvas id="vibrationCanvas" width="450" height="200"></canvas>
+          </div>
+
+          <div class="canvas-container">
+            <h3>频谱分析 (FFT)</h3>
+            <canvas id="spectrumCanvas" width="450" height="200"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="diagnosis-panel">
+        <h2>智能诊断与预测</h2>
+
+        <div class="health-indicator">
+          <div class="health-label">健康指数</div>
+          <div class="health-bar">
+            <div class="health-fill" id="healthFill" style="width: 100%; background: #4ade80;"></div>
+          </div>
+          <div class="health-value" id="healthValue">100</div>
+        </div>
+
+        <div class="diagnosis-section">
+          <h3>故障诊断结果</h3>
+          <div class="primary-failure" id="primaryFailure">
+            <span class="failure-dot" style="background: #4ade80;"></span>
+            <span class="failure-name">正常运行</span>
+          </div>
+          <div class="failure-list" id="failureList">
+          </div>
+          <div class="warning-list" id="warningList">
+          </div>
+        </div>
+
+        <div class="life-prediction-section">
+          <h3>剩余寿命预测</h3>
+          <div class="life-result">
+            <div class="life-main">
+              <span class="life-label">预测寿命:</span>
+              <span class="life-value" id="lifeValue">--</span>
+            </div>
+            <div class="life-range">
+              <span>乐观: <span id="lifeOptimistic">--</span></span>
+              <span>悲观: <span id="lifePessimistic">--</span></span>
+            </div>
+          </div>
+          <div class="life-damage">
+            <div class="damage-item">
+              <span class="damage-label">疲劳损伤</span>
+              <div class="damage-bar"><div class="damage-fill" id="damageFatigue" style="width: 0%;"></div></div>
+            </div>
+            <div class="damage-item">
+              <span class="damage-label">磨损损伤</span>
+              <div class="damage-bar"><div class="damage-fill" id="damageWear" style="width: 0%;"></div></div>
+            </div>
+            <div class="damage-item">
+              <span class="damage-label">热损伤</span>
+              <div class="damage-bar"><div class="damage-fill" id="damageThermal" style="width: 0%;"></div></div>
+            </div>
+          </div>
+          <div class="confidence">
+            置信度: <span id="confidenceValue">--</span>
+          </div>
+        </div>
+
+        <div class="recommendation-section">
+          <h3>维护建议</h3>
+          <ul id="recommendationList">
+            <li>运行状态良好</li>
+          </ul>
+        </div>
+
+        <div class="spectral-features">
+          <h3>频谱特征</h3>
+          <div class="feature-grid">
+            <div class="feature-item">
+              <span>基频幅值</span>
+              <span id="fundamentalAmp">--</span>
+            </div>
+            <div class="feature-item">
+              <span>半频幅值</span>
+              <span id="halfOrderAmp">--</span>
+            </div>
+            <div class="feature-item">
+              <span>2倍频幅值</span>
+              <span id="secondOrderAmp">--</span>
+            </div>
+            <div class="feature-item">
+              <span>RMS值</span>
+              <span id="rmsValue">--</span>
+            </div>
+            <div class="feature-item">
+              <span>峰值因子</span>
+              <span id="crestFactor">--</span>
+            </div>
+            <div class="feature-item">
+              <span>亚同步比</span>
+              <span id="subSyncRatio">--</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="history-panel">
+      <h2>历史记录</h2>
+      <table id="historyTable">
+        <thead>
+          <tr>
+            <th>时间</th>
+            <th>转速(rpm)</th>
+            <th>载荷(N)</th>
+            <th>最小膜厚(μm)</th>
+            <th>最大压力(MPa)</th>
+            <th>接触比率(%)</th>
+            <th>Λ比</th>
+            <th>润滑区域</th>
+            <th>健康指数</th>
+          </tr>
+        </thead>
+        <tbody id="historyBody">
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
